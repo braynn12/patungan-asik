@@ -1,11 +1,11 @@
 // Config Firebase untuk fitur "patungan bareng".
-// Ambil dari Firebase Console → ⚙ Project settings → General → Your apps → Web app → SDK setup and configuration → Config.
+// Pakai project Firebase yang sama dengan Bultang Asik; data Patungan Asik disimpan di koleksi "patungan".
 // Nilai ini memang boleh ada di kode website (bukan rahasia). Keamanannya diatur lewat Firestore Rules.
 window.FIREBASE_CONFIG = {
-  apiKey: "ISI_API_KEY",
-  authDomain: "ISI_PROJECT_ID.firebaseapp.com",
-  projectId: "ISI_PROJECT_ID",
-  storageBucket: "ISI_PROJECT_ID.appspot.com",
-  messagingSenderId: "ISI_SENDER_ID",
-  appId: "ISI_APP_ID"
+  apiKey: "AIzaSyCa6QTViOXT1Dk4MltTHdbeB6PCaHHtOG0",
+  authDomain: "bultang-asik.firebaseapp.com",
+  projectId: "bultang-asik",
+  storageBucket: "bultang-asik.firebasestorage.app",
+  messagingSenderId: "683603449833",
+  appId: "1:683603449833:web:97d33a0551a91e8d1f1d78"
 };
