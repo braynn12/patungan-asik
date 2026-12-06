@@ -375,8 +375,8 @@ body.tabs-on{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 <div id="viewer" class="viewer" hidden><img id="viewer-img" alt="Bukti transfer"><span class="viewer-x">Tap di mana aja buat tutup</span></div>
 
 <script src="firebase-config.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" onerror="window.__fbFail=1"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firestore-compat.js" onerror="window.__fbFail=1"></script>
 <script>
 /* ---------- iPhone & HP: deteksi, getar halus, toast, layar pembuka ---------- */
 const IS_IOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -464,7 +464,30 @@ function loadLocal(){let s=null;try{s=cleanState(JSON.parse(localStorage.getItem
 
 const ROOM_RE=/^#([a-z0-9]{6,12})$/;
 let ROOM=null,fdb=null,roomRef=null,unsubs=[],PAY={},syncState='',roomErr='',shareBusy=false,titleTimer=null;
-try{const c=window.FIREBASE_CONFIG;if(window.firebase&&c&&c.projectId&&!/^ISI_/.test(c.projectId)){firebase.initializeApp(c);fdb=firebase.firestore()}}catch(e){console.error(e);fdb=null}
+/* Firebase: dimuat dari gstatic. Kalau gagal (diblokir jaringan/cache lama), coba lagi dari jsDelivr. */
+const FB_ON=(()=>{const c=window.FIREBASE_CONFIG;return !!(c&&c.projectId&&!/^ISI_/.test(c.projectId))})();
+let fbState=FB_ON?'loading':'off',pendingRoom=null;
+function initFb(){
+  if(fdb)return true;
+  try{if(window.firebase&&firebase.firestore){if(!firebase.apps.length)firebase.initializeApp(window.FIREBASE_CONFIG);fdb=firebase.firestore();fbState='ready';return true}}
+  catch(e){console.error(e);fdb=null}
+  return false;
+}
+function loadScript(src){return new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+async function loadFbFallback(){
+  if(!FB_ON||fdb)return;
+  fbState='loading';try{render()}catch(_){}
+  const sources=[
+    ['https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js','https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js'],
+    ['https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firestore-compat.js']];
+  for(const [app,fs] of sources){
+    try{if(!window.firebase)await loadScript(app);if(!firebase.firestore)await loadScript(fs);if(initFb())break}
+    catch(e){console.error('gagal muat Firebase dari',app,e)}
+  }
+  if(!fdb)fbState='fail';
+  if(fdb&&pendingRoom){const r=pendingRoom;pendingRoom=null;joinRoom(r)}else{try{render()}catch(_){}}
+}
+if(FB_ON&&!initFb())setTimeout(loadFbFallback,0);
 /* ---------- laci: semua acara tersimpan di HP ----------
    Dulu cuma satu acara (KEY). Saat pertama dibuka, acara lama itu dipindah jadi isi laci pertama. */
 const LACI_KEY='patungan-asik-laci-v1';
@@ -508,7 +531,8 @@ function route(){
   if(focusTitle){focusTitle=false;const i=document.getElementById('trip');if(i)i.focus()}
 }
 function joinRoom(code){
-  if(!fdb){roomErr='Fitur patungan bareng belum aktif (Firebase belum diatur).';VIEW='home';render();return}
+  if(!fdb){if(FB_ON&&fbState!=='fail'){pendingRoom=code;VIEW='trip';S=cleanState(blank());syncState='wait';render();return}
+    roomErr=FB_ON?'Fitur patungan bareng gagal dimuat. Cek internet, lalu refresh halaman.':'Fitur patungan bareng belum aktif (Firebase belum diatur).';VIEW='home';render();return}
   unsubs.forEach(f=>f());unsubs=[];
   ROOM=code;roomRef=fdb.collection('patungan').doc(code);syncState='wait';PAY={};roomErr='';S=cleanState(blank());render();
   let first=true;
@@ -719,7 +743,11 @@ function histBlock(x){
     `<li><span class="num">${esc(fmtTime(l.t))}</span> · ${esc((LOGTXT[l.a]||(()=>String(l.a)))(x,l))}</li>`).join('')}</ol></details>`;
 }
 function shareBlock(){
-  if(!fdb)return '';
+  if(!fdb){
+    if(!FB_ON)return '';
+    if(fbState==='fail')return `<div class="share"><div><b>Fitur bareng gagal dimuat</b><div class="hint">Koneksi ke server Firebase lagi terhalang. Cek internet atau matikan VPN/ad-block, lalu coba lagi.</div></div><div class="actions"><button class="btn primary" data-act="fb-retry">Coba lagi</button></div></div>`;
+    return `<div class="share"><div><b>Menyiapkan fitur bareng…</b><div class="hint">Sebentar, lagi nyambung ke server.</div></div></div>`;
+  }
   if(!ROOM)return `<div class="share">
     <div><b>Ajak teman ngedit bareng</b><div class="hint">Bikin link patungan. Semua yang buka link bisa nambah pengeluaran, nandain udah bayar, dan upload bukti transfer.</div></div>
     <div class="actions"><button class="btn primary" data-act="share-start" ${shareBusy?'disabled':''}>${shareBusy?'Lagi bikin link…':'Bikin link bareng'}</button></div>
@@ -930,6 +958,7 @@ document.getElementById('app').addEventListener('click',async e=>{
     try{await navigator.clipboard.writeText(accNum(p.acc));accCopied=id;render();setTimeout(()=>{accCopied=null;render()},1800)}
     catch(_){const el=b.parentElement.querySelector('.acc-to');const r=document.createRange();r.selectNodeContents(el);const s2=getSelection();s2.removeAllRanges();s2.addRange(r)}return}
   if(a==='share-start')startRoom();
+  if(a==='fb-retry')loadFbFallback();
   if(a==='share-leave')leaveRoom();
   if(a==='share-copy'){try{await navigator.clipboard.writeText(roomLink());linkCopied=true;render();setTimeout(()=>{linkCopied=false;render()},1800)}
     catch(_){const el=document.getElementById('roomlink');const r=document.createRange();r.selectNodeContents(el);const s2=getSelection();s2.removeAllRanges();s2.addRange(r)}}
