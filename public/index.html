@@ -375,12 +375,8 @@ body.tabs-on{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 <div id="viewer" class="viewer" hidden><img id="viewer-img" alt="Bukti transfer"><span class="viewer-x">Tap di mana aja buat tutup</span></div>
 
 <script src="firebase-config.js"></script>
-<script>
-// SDK Firebase (±300 KB) cuma dimuat kalau config sudah diisi; selama patungan bareng belum aktif,
-// aplikasi tidak perlu menunggu file dari gstatic sebelum tampil.
-(function(){const c=window.FIREBASE_CONFIG;if(c&&c.projectId&&!/^ISI_/.test(c.projectId))
-  document.write('<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"><\/script><script src="https://www.gstatic.com/firebasejs/10.12.2/firestore-compat.js"><\/script>')})();
-</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firestore-compat.js"></script>
 <script>
 /* ---------- iPhone & HP: deteksi, getar halus, toast, layar pembuka ---------- */
 const IS_IOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
